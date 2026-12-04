@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="author" content="Muhammad Ahmar">
+    <meta name="description" content="Travel Planner — explore Pakistan destinations Islamabad, Murree, Lahore, Karachi, Hunza and Skardu with real photos, and plan your trip. A Flask web app by Muhammad Ahmar.">
+    <meta property="og:title" content="Travel Planner — Explore Pakistan">
+    <meta property="og:description" content="Plan your trip across Pakistan — Islamabad, Murree, Lahore, Karachi, Hunza, Skardu — with real photos of the real places. Built with Flask by Muhammad Ahmar.">
+    <meta property="og:type" content="website">
+    <title>TravelPlanner Pro</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <!-- Video Background (loops over the warm sunset-tinted overlay) -->
+    <video class="video-bg" autoplay muted loop playsinline poster="{{ url_for('static', filename='images/hunza.jpg') }}">
+        <source src="{{ url_for('static', filename='video/bg.mp4') }}" type="video/mp4">
+    </video>
+    <div class="video-overlay"></div>
+
+    <!-- Warm Navigation -->
+    <nav class="glass-nav">
+        <div class="container" style="display: flex; justify-content: space-between; align-items: center;">
+            <a href="/" class="nav-brand"><i class="fa-solid fa-plane-departure"></i> TravelPlanner Pro</a>
+            <div>
+                {% if session.username %}
+                    {% if session.is_admin %}
+                        <a href="/admin/dashboard" class="nav-link {% if page == 'admin_dashboard' %}active{% endif %}"><i class="fa-solid fa-gauge-high"></i> Dashboard</a>
+                        <a href="/admin/bookings" class="nav-link {% if page == 'admin_bookings' %}active{% endif %}"><i class="fa-solid fa-clipboard-list"></i> Bookings</a>
+                        <a href="/admin/destinations" class="nav-link {% if page == 'admin_destinations' %}active{% endif %}"><i class="fa-solid fa-location-dot"></i> Destinations</a>
+                        <a href="/admin/users" class="nav-link {% if page == 'admin_users' %}active{% endif %}"><i class="fa-solid fa-users"></i> Users</a>
+                    {% else %}
+                        <a href="/user/dashboard" class="nav-link {% if page == 'user_dashboard' %}active{% endif %}"><i class="fa-solid fa-gauge-high"></i> Dashboard</a>
+                        <a href="/user/book" class="nav-link {% if page == 'user_book' %}active{% endif %}"><i class="fa-solid fa-ticket"></i> Book Trip</a>
+                    {% endif %}
+                    <a href="/logout" class="nav-link" style="color: #FDBA74 !important;"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+                {% else %}
+                    <a href="/login" class="nav-link {% if page == 'login' %}active{% endif %}"><i class="fa-solid fa-lock"></i> Login</a>
+                    <a href="/register" class="nav-link {% if page == 'register' %}active{% endif %}"><i class="fa-solid fa-pen-to-square"></i> Register</a>
+                {% endif %}
+            </div>
+        </div>
+    </nav>
+
+    <!-- Flash Messages -->
+    <div class="container mt-2">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">{% if category == 'success' %}<i class="fa-solid fa-circle-check"></i>{% elif category == 'error' %}<i class="fa-solid fa-circle-xmark"></i>{% else %}<i class="fa-solid fa-circle-info"></i>{% endif %} {{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
+
+    <!-- ========== MAIN CONTENT ========== -->
+    <div class="container mt-3 mb-5">
+
+        <!-- ========== HOME PAGE ========== -->
+        {% if page == 'home' %}
+        <div class="hero-section">
+            <h1 class="hero-title"><i class="fa-solid fa-earth-asia"></i> Discover Pakistan</h1>
+            <p class="hero-subtitle">Plan Your Dream Journey With Professional Travel Management</p>
+
+            <!-- Dotted travel route: Islamabad -> Murree -> Hunza -> Skardu -->
+            <div class="route-map" aria-hidden="true">
+                <svg viewBox="0 0 720 110" role="img" aria-label="Travel route from Islamabad to Skardu">
+                    <path class="route-path" d="M 40 84 C 160 20, 260 96, 360 58 S 560 22, 680 62" />
+                    <g>
+                        <circle class="route-stop" cx="40" cy="84" r="9" />
+                        <text class="route-stop-label" x="40" y="112" text-anchor="middle">Islamabad</text>
+                    </g>
+                    <g>
+                        <circle class="route-stop" cx="250" cy="62" r="9" />
+                        <text class="route-stop-label" x="250" y="34" text-anchor="middle">Murree</text>
+                    </g>
+                    <g>
+                        <circle class="route-stop" cx="470" cy="52" r="9" />
+                        <text class="route-stop-label" x="470" y="24" text-anchor="middle">Hunza</text>
+                    </g>
+                    <g>
+                        <circle class="route-stop" cx="680" cy="62" r="9" />
+                        <text class="route-stop-label" x="680" y="92" text-anchor="middle">Skardu</text>
+                    </g>
+                    <g class="route-plane" transform="translate(360 58) rotate(-8)">
+                        <path d="M 0 -7 L 2.2 -2 L 9 -1 L 9 1 L 2.2 2 L 0 7 L -1.5 2 L -8 3 L -8 1.2 L -2 -0.6 L -8 -1.2 L -8 -3 L -1.5 -2 Z" />
+                    </g>
+                </svg>
+            </div>
+
+            {% if not session.username %}
+            <div class="mt-4">
+                <a href="/login" class="btn btn-primary"><i class="fa-solid fa-lock"></i> Get Started</a>
+                <a href="/register" class="btn btn-success"><i class="fa-solid fa-pen-to-square"></i> Create Account</a>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- ========== VIRTUAL FITTING ROOM ========== -->
+        <!-- Central hero stage (live video + featured destination) with
+             floating glass cards around it, category pills on top, and a
+             bottom bar showing the live selection. Clicking a card
+             selects that option and updates the bar + booking form. -->
+        <div class="fitting-room-wrap">
+            <div class="fit-outline-word" aria-hidden="true">TRAVEL</div>
+
+            <!-- Category pills -->
+            <div class="fit-pills" role="tablist" aria-label="Filter options">
+                <button type="button" class="fit-pill active" data-fit-category="all" onclick="setFitCategory('all', this)"><i class="fa-solid fa-layer-group"></i> All</button>
+                <button type="button" class="fit-pill" data-fit-category="places" onclick="setFitCategory('places', this)"><i class="fa-solid fa-location-dot"></i> Places</button>
+                <button type="button" class="fit-pill" data-fit-category="transport" onclick="setFitCategory('transport', this)"><i class="fa-solid fa-plane"></i> Transport</button>
+                <button type="button" class="fit-pill" data-fit-category="hotels" onclick="setFitCategory('hotels', this)"><i class="fa-solid fa-hotel"></i> Hotels</button>
+            </div>
+
+            <div class="fitting-room">
+                <!-- Floating destination cards (left) -->
+                <div class="fit-col fit-col--places">
+                    {% for dest in destinations %}
+                    <div class="fit-card fit-card--place" data-fit-category="places" data-kind="destination" data-id="{{ dest.id }}" data-name="{{ dest.name }}" data-price="{{ dest.price }}" onclick="selectFit(this)" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){selectFit(this);}">
+                        {% if dest.image %}
+                        <img class="fit-card-thumb" src="{{ url_for('static', filename='images/' + dest.image) }}" alt="{{ dest.name }}" loading="lazy">
+                        {% endif %}
+                        <div class="fit-card-body">
+                            <span class="fit-card-name"><i class="{{ dest.icon }}"></i> {{ dest.name }}</span>
+                            <span class="fit-card-desc">{{ dest.description }}</span>
+                            <span class="fit-card-price">Rs {{ dest.price }}</span>
+                        </div>
+                        <span class="fit-check"><i class="fa-solid fa-check"></i></span>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- Central hero stage: live video + featured destination -->
+                <div class="fit-stage">
+                    <video class="fit-stage-video" autoplay muted loop playsinline poster="{{ url_for('static', filename='images/hunza.jpg') }}">
+                        <source src="{{ url_for('static', filename='video/bg.mp4') }}" type="video/mp4">
+                    </video>
+                    <div class="fit-stage-overlay"></div>
+                    {% if featured %}
+                    <div class="fit-stage-content">
+                        <span class="fit-stage-badge"><i class="fa-solid fa-star"></i> Featured Destination</span>
+                        <h2 class="fit-stage-title">{{ featured.name }}</h2>
+                        <p class="fit-stage-desc">{{ featured.description }}</p>
+                        <p class="fit-stage-price">From Rs {{ featured.price }}</p>
+                        <button type="button" class="btn btn-primary btn-sm" data-kind="destination" data-id="{{ featured.id }}" data-name="{{ featured.name }}" data-price="{{ featured.price }}" onclick="selectFitCard({{ featured.id }}, 'destination', '{{ featured.name }}', {{ featured.price }})"><i class="fa-solid fa-plus"></i> Select {{ featured.name }}</button>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Floating transport + hotel cards (right) -->
+                <div class="fit-col fit-col--options">
+                    {% for trans in transports %}
+                    <div class="fit-card fit-card--option" data-fit-category="transport" data-kind="transport" data-id="{{ trans.id }}" data-name="{{ trans.name }}" data-price="{{ trans.price }}" onclick="selectFit(this)" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){selectFit(this);}">
+                        <span class="fit-option-icon"><i class="{{ trans.icon }}"></i></span>
+                        <div class="fit-card-body">
+                            <span class="fit-card-name">{{ trans.name }}</span>
+                            <span class="fit-card-desc">Transport</span>
+                            <span class="fit-card-price">Rs {{ trans.price }}</span>
+                        </div>
+                        <span class="fit-check"><i class="fa-solid fa-check"></i></span>
+                    </div>
+                    {% endfor %}
+                    {% for hotel in hotels %}
+                    <div class="fit-card fit-card--option" data-fit-category="hotels" data-kind="hotel" data-id="{{ hotel.id }}" data-name="{{ hotel.name }} ({{ hotel.stars }} Star)" data-price="{{ hotel.price }}" onclick="selectFit(this)" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){selectFit(this);}">
+                        <span class="fit-option-icon"><i class="{{ hotel.icon }}"></i></span>
+                        <div class="fit-card-body">
+                            <span class="fit-card-name">{{ hotel.name }}</span>
+                            <span class="fit-card-desc">{% for i in range(hotel.stars|int) %}<i class="fa-solid fa-star" style="color:#fdba74;font-size:11px;"></i>{% endfor %} {{ hotel.category }}</span>
+                            <span class="fit-card-price">Rs {{ hotel.price }}</span>
+                        </div>
+                        <span class="fit-check"><i class="fa-solid fa-check"></i></span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom bar: live selection summary -->
+        <div class="fit-bar" id="fitBar">
+            <div class="fit-bar-summary">
+                <span class="fit-bar-label"><i class="fa-solid fa-suitcase-rolling"></i> Your Trip</span>
+                <span class="fit-bar-item" id="fitBarDest"><i class="fa-solid fa-location-dot"></i> <span>Pick a place</span></span>
+                <span class="fit-bar-item" id="fitBarTrans"><i class="fa-solid fa-plane"></i> <span>Pick transport</span></span>
+                <span class="fit-bar-item" id="fitBarHotel"><i class="fa-solid fa-hotel"></i> <span>Pick a hotel</span></span>
+            </div>
+            <div class="fit-bar-total">
+                <span class="fit-bar-total-label">Total</span>
+                <span class="fit-bar-total-value" id="fitBarTotal">Rs 0</span>
+                <a href="/user/book" class="btn btn-primary btn-sm" id="fitBookBtn"><i class="fa-solid fa-ticket"></i> Book This Trip</a>
+            </div>
+        </div>
+        <div class="fit-bar-spacer" aria-hidden="true"></div>
+
+        <!-- Features -->
+        <div class="row mt-5">
+            <div class="col-4">
+                <div class="gradient-card text-center">
+                    <div class="feature-icon"><i class="fa-solid fa-location-dot"></i></div>
+                    <h3>6+ Destinations</h3>
+                    <p>Explore beautiful cities</p>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="gradient-card text-center">
+                    <div class="feature-icon"><i class="fa-solid fa-car"></i></div>
+                    <h3>4 Transport Options</h3>
+                    <p>Bus, Train, Flight, Car</p>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="gradient-card text-center">
+                    <div class="feature-icon"><i class="fa-solid fa-hotel"></i></div>
+                    <h3>Premium Hotels</h3>
+                    <p>Luxury to Budget</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- About Developer -->
+        <section class="about-developer" aria-label="About Developer">
+            <div class="about-developer-icon"><i class="fa-solid fa-user"></i></div>
+            <h2 class="about-developer-title"><i class="fa-solid fa-user"></i> About Developer</h2>
+            <p class="about-developer-text">Muhammad Ahmar — BS Artificial Intelligence student at University of Layyah, building AI and web projects in public.</p>
+            <div class="about-developer-links">
+                <a href="https://github.com/itxAhmar" target="_blank" rel="noopener noreferrer" class="about-dev-btn"><i class="fa-brands fa-github"></i> GitHub</a>
+                <a href="https://www.linkedin.com/in/muhammad-ahmar-5270b3390" target="_blank" rel="noopener noreferrer" class="about-dev-btn"><i class="fa-brands fa-linkedin"></i> LinkedIn</a>
+            </div>
+        </section>
+        {% endif %}
+
+        <!-- ========== LOGIN PAGE ========== -->
+        {% if page == 'login' %}
+        <div class="row" style="justify-content: center;">
+            <div class="col-6">
+                <div class="card">
+                    <h2 class="text-center mb-3"><i class="fa-solid fa-lock"></i> Welcome Back</h2>
+                    <p class="text-center muted-text">Login to manage your trips</p>
+                    <form method="POST" action="/login">
+                        <label style="font-weight: 600;"><i class="fa-solid fa-user"></i> Username</label>
+                        <input type="text" name="username" class="form-control" placeholder="Enter username" required minlength="3">
+
+                        <label style="font-weight: 600;"><i class="fa-solid fa-key"></i> Password</label>
+                        <input type="password" name="password" class="form-control" placeholder="Enter password" required minlength="4">
+
+                        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 20px;">Login to Account</button>
+                    </form>
+                    <p class="text-center mt-3">Don't have account? <a href="/register" style="color: #F97316; font-weight: 600;">Register Now</a></p>
+                    <div class="text-center mt-2 demo-box">
+                        <strong>Demo Credentials:</strong><br>
+                        <i class="fa-solid fa-crown"></i> Admin: <b>admin</b> / <b>admin123</b>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- ========== REGISTER PAGE ========== -->
+        {% if page == 'register' %}
+        <div class="row" style="justify-content: center;">
+            <div class="col-6">
+                <div class="card">
+                    <h2 class="text-center mb-3"><i class="fa-solid fa-pen-to-square"></i> Create Account</h2>
+                    <p class="text-center muted-text">Join our travel community</p>
+                    <form method="POST" action="/register">
+                        <label style="font-weight: 600;"><i class="fa-solid fa-user"></i> Username</label>
+                        <input type="text" name="username" class="form-control" placeholder="Choose username" required minlength="3">
+
+                        <label style="font-weight: 600;"><i class="fa-solid fa-envelope"></i> Email</label>
+                        <input type="email" name="email" class="form-control" placeholder="Enter email" required>
+
+                        <label style="font-weight: 600;"><i class="fa-solid fa-key"></i> Password</label>
+                        <input type="password" name="password" class="form-control" placeholder="Create password (min 4 chars)" required minlength="4">
+
+                        <button type="submit" class="btn btn-success" style="width: 100%; margin-top: 20px;">Create Account</button>
+                    </form>
+                    <p class="text-center mt-3">Already registered? <a href="/login" style="color: #F97316; font-weight: 600;">Login Here</a></p>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- ========== USER DASHBOARD ========== -->
+        {% if page == 'user_dashboard' %}
+        <h2 style="font-size: 32px; font-weight: 700;"><i class="fa-solid fa-gauge-high"></i> My Dashboard</h2>
+        <p class="muted-text">Welcome back, {{ session.username }}!</p>
+
+        <!-- Stats -->
+        <div class="row mt-3">
+            <div class="col-3">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fa-solid fa-clipboard-list"></i></div>
+                    <div class="stat-value">{{ bookings|length }}</div>
+                    <div class="stat-label">Total Bookings</div>
+                </div>
+            </div>
+            <div class="col-3">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fa-solid fa-circle-check"></i></div>
+                    <div class="stat-value">{{ approved }}</div>
+                    <div class="stat-label">Approved</div>
+                </div>
+            </div>
+            <div class="col-3">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fa-solid fa-hourglass-half"></i></div>
+                    <div class="stat-value">{{ pending }}</div>
+                    <div class="stat-label">Pending</div>
+                </div>
+            </div>
+            <div class="col-3">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fa-solid fa-sack-dollar"></i></div>
+                    <div class="stat-value">Rs {{ total_spent }}</div>
+                    <div class="stat-label">Total Spent</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bookings Table -->
+        <div class="table-container mt-4">
+            <table class="modern-table">
+                <thead>
+                    <tr>
+                        <th>Destination</th>
+                        <th>Transport</th>
+                        <th>Hotel</th>
+                        <th>Total</th>
+                        <th>Payment</th>
+                        <th>Status</th>
+                        <th>Date</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in bookings %}
+                    <tr>
+                        <td><b>{{ b.destination }}</b></td>
+                        <td>{{ b.transport }}</td>
+                        <td>{{ b.hotel }}</td>
+                        <td><b>Rs {{ b.total }}</b></td>
+                        <td>{{ b.payment_method }}</td>
+                        <td>
+                            {% if b.status == 'pending' %}
+                            <span class="badge badge-pending"><i class="fa-solid fa-hourglass-half"></i> Pending</span>
+                            {% elif b.status == 'approved' %}
+                            <span class="badge badge-approved"><i class="fa-solid fa-check"></i> Approved</span>
+                            {% else %}
+                            <span class="badge badge-rejected"><i class="fa-solid fa-xmark"></i> Rejected</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ b.booking_date.strftime('%d %b %Y') }}</td>
+                        <td>
+                            {% if b.status == 'pending' %}
+                            <a href="/user/cancel/{{ b.id }}" onclick="return confirm('Cancel this booking?')" class="btn btn-danger btn-sm">Cancel</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if not bookings %}
+        <div class="card text-center mt-3">
+            <h3><i class="fa-solid fa-bullseye"></i> No Bookings Yet</h3>
+            <a href="/user/book" class="btn btn-primary mt-2">Book Your First Trip</a>
+        </div>
+        {% endif %}
+        {% endif %}
+
+        <!-- ========== USER BOOKING PAGE ========== -->
+        {% if page == 'user_book' %}
+        <div class="row" style="justify-content: center;">
+            <div class="col-6">
+                <div class="card">
+                    <h2 class="text-center mb-3"><i class="fa-solid fa-ticket"></i> Book Your Trip</h2>
+                    <form method="POST" action="/user/book">
+                        <label style="font-weight: 600;"><i class="fa-solid fa-location-dot"></i> Destination</label>
+                        <select name="destination" id="destination" class="form-select" onchange="calculateTotal()" required>
+                            <option value="" data-price="0">-- Select Destination --</option>
+                            {% for dest in destinations %}
+                            <option value="{{ dest.id }}" data-price="{{ dest.price }}" {% if selected_dest == dest.id %}selected{% endif %}>{{ dest.name }} - Rs {{ dest.price }}</option>
+                            {% endfor %}
+                        </select>
+
+                        <label style="font-weight: 600;"><i class="fa-solid fa-car"></i> Transport</label>
+                        <select name="transport" id="transport" class="form-select" onchange="calculateTotal()" required>
+                            <option value="" data-price="0">-- Select Transport --</option>
+                            {% for trans in transports %}
+                            <option value="{{ trans.id }}" data-price="{{ trans.price }}" {% if selected_trans == trans.id %}selected{% endif %}>{{ trans.name }} - Rs {{ trans.price }}</option>
+                            {% endfor %}
+                        </select>
+
+                        <label style="font-weight: 600;"><i class="fa-solid fa-hotel"></i> Hotel</label>
+                        <select name="hotel" id="hotel" class="form-select" onchange="calculateTotal()" required>
+                            <option value="" data-price="0">-- Select Hotel --</option>
+                            {% for hotel in hotels %}
+                            <option value="{{ hotel.id }}" data-price="{{ hotel.price }}" {% if selected_hotel == hotel.id %}selected{% endif %}>{{ hotel.name }} ({{ hotel.stars }} Star) - Rs {{ hotel.price }}</option>
+                            {% endfor %}
+                        </select>
+
+                        <label style="font-weight: 600;"><i class="fa-solid fa-credit-card"></i> Payment Method</label>
+                        <select name="payment" id="payment" class="form-select" onchange="calculateTotal()" required>
+                            <option value="1" data-fee="0">Cash</option>
+                            <option value="2" data-fee="2">Credit Card (+2% fee)</option>
+                            <option value="3" data-fee="-5">Digital Wallet (-5% discount)</option>
+                        </select>
+
+                        <div class="total-box mt-3">
+                            <h3>Total Amount</h3>
+                            <div class="total-amount" id="totalDisplay">Rs 0</div>
+                            <div id="feeInfo" style="font-size: 14px; margin-top: 8px; opacity: 0.9;"></div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 20px;"><i class="fa-solid fa-clipboard-list"></i> Submit Booking Request</button>
+                    </form>
+                    <p class="text-center mt-2 muted-text" style="font-size: 14px;"><i class="fa-solid fa-triangle-exclamation"></i> Booking requires admin approval</p>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- ========== ADMIN DASHBOARD ========== -->
+        {% if page == 'admin_dashboard' %}
+        <h2 style="font-size: 32px; font-weight: 700;"><i class="fa-solid fa-screwdriver-wrench"></i> Admin Control Panel</h2>
+
+        <div class="row mt-3">
+            <div class="col-3">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fa-solid fa-users"></i></div>
+                    <div class="stat-value counter" data-target="{{ total_users }}">0</div>
+                    <div class="stat-label">Total Users</div>
+                </div>
+            </div>
+            <div class="col-3">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fa-solid fa-clipboard-list"></i></div>
+                    <div class="stat-value counter" data-target="{{ total_bookings }}">0</div>
+                    <div class="stat-label">Total Bookings</div>
+                </div>
+            </div>
+            <div class="col-3">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fa-solid fa-hourglass-half"></i></div>
+                    <div class="stat-value counter" data-target="{{ pending_bookings }}">0</div>
+                    <div class="stat-label">Pending</div>
+                </div>
+            </div>
+            <div class="col-3">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fa-solid fa-sack-dollar"></i></div>
+                    <div class="stat-value">Rs {{ total_revenue }}</div>
+                    <div class="stat-label">Total Revenue</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="table-container mt-4">
+            <h3 class="mb-2" style="padding: 20px;"><i class="fa-solid fa-clipboard-list"></i> Recent Bookings</h3>
+            <table class="modern-table">
+                <thead>
+                    <tr>
+                        <th>User</th>
+                        <th>Destination</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                        <th>Date</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in bookings %}
+                    <tr>
+                        <td><b>{{ b.username }}</b></td>
+                        <td>{{ b.destination }}</td>
+                        <td><b>Rs {{ b.total }}</b></td>
+                        <td>
+                            {% if b.status == 'pending' %}
+                            <span class="badge badge-pending"><i class="fa-solid fa-hourglass-half"></i> Pending</span>
+                            {% elif b.status == 'approved' %}
+                            <span class="badge badge-approved"><i class="fa-solid fa-check"></i> Approved</span>
+                            {% else %}
+                            <span class="badge badge-rejected"><i class="fa-solid fa-xmark"></i> Rejected</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ b.booking_date.strftime('%d %b %Y') }}</td>
+                        <td>
+                            {% if b.status == 'pending' %}
+                            <a href="/admin/approve/{{ b.id }}" class="btn btn-success btn-sm" onclick="return confirm('Approve this booking?')"><i class="fa-solid fa-check"></i></a>
+                            <a href="/admin/reject/{{ b.id }}" class="btn btn-danger btn-sm" onclick="return confirm('Reject this booking?')"><i class="fa-solid fa-xmark"></i></a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        <!-- ========== ADMIN BOOKINGS ========== -->
+        {% if page == 'admin_bookings' %}
+        <h2 style="font-size: 32px; font-weight: 700;"><i class="fa-solid fa-clipboard-list"></i> All Bookings</h2>
+
+        <div class="table-container mt-3">
+            <table class="modern-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>User</th>
+                        <th>Destination</th>
+                        <th>Transport</th>
+                        <th>Hotel</th>
+                        <th>Total</th>
+                        <th>Payment</th>
+                        <th>Status</th>
+                        <th>Date</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in bookings %}
+                    <tr>
+                        <td>#{{ b.id }}</td>
+                        <td><b>{{ b.username }}</b></td>
+                        <td>{{ b.destination }}</td>
+                        <td>{{ b.transport }}</td>
+                        <td>{{ b.hotel }}</td>
+                        <td><b>Rs {{ b.total }}</b></td>
+                        <td>{{ b.payment_method }}</td>
+                        <td>
+                            {% if b.status == 'pending' %}
+                            <span class="badge badge-pending"><i class="fa-solid fa-hourglass-half"></i> Pending</span>
+                            {% elif b.status == 'approved' %}
+                            <span class="badge badge-approved"><i class="fa-solid fa-check"></i> Approved</span>
+                            {% else %}
+                            <span class="badge badge-rejected"><i class="fa-solid fa-xmark"></i> Rejected</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ b.booking_date.strftime('%d %b') }}</td>
+                        <td>
+                            {% if b.status == 'pending' %}
+                            <a href="/admin/approve/{{ b.id }}" class="btn btn-success btn-sm" onclick="return confirm('Approve this booking?')"><i class="fa-solid fa-check"></i></a>
+                            <a href="/admin/reject/{{ b.id }}" class="btn btn-danger btn-sm" onclick="return confirm('Reject this booking?')"><i class="fa-solid fa-xmark"></i></a>
+                            {% endif %}
+                            <a href="/admin/delete-booking/{{ b.id }}" onclick="return confirm('Delete this booking?')" class="btn btn-warning btn-sm"><i class="fa-solid fa-trash"></i></a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        <!-- ========== ADMIN DESTINATIONS ========== -->
+        {% if page == 'admin_destinations' %}
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h2 style="font-size: 32px; font-weight: 700;"><i class="fa-solid fa-location-dot"></i> Manage Destinations</h2>
+            <button class="btn btn-primary" onclick="toggleForm('addDestForm')">+ Add New</button>
+        </div>
+
+        <!-- Add Destination Form -->
+        <div id="addDestForm" class="card mt-3" style="display: none;">
+            <h3>Add New Destination</h3>
+            <form method="POST" action="/admin/destinations">
+                <div class="row">
+                    <div class="col-6">
+                        <label style="font-weight: 600;">Name</label>
+                        <input type="text" name="name" class="form-control" required>
+                    </div>
+                    <div class="col-6">
+                        <label style="font-weight: 600;">Icon (Font Awesome class)</label>
+                        <input type="text" name="icon" class="form-control" placeholder="fa-solid fa-location-dot" value="fa-solid fa-location-dot" required>
+                    </div>
+                </div>
+                <label style="font-weight: 600;">Description</label>
+                <input type="text" name="description" class="form-control" required>
+                <label style="font-weight: 600;">Price (Rs)</label>
+                <input type="number" name="price" class="form-control" required min="0">
+                <button type="submit" class="btn btn-success mt-2"><i class="fa-solid fa-check"></i> Add Destination</button>
+                <button type="button" class="btn btn-danger mt-2" onclick="toggleForm('addDestForm')">Cancel</button>
+            </form>
+        </div>
+
+        <!-- Destinations Grid -->
+        <div class="dest-grid mt-3">
+            {% for dest in destinations %}
+            <div class="dest-item">
+                {% if dest.image %}
+                <div class="dest-photo">
+                    <img src="{{ url_for('static', filename='images/' + dest.image) }}" alt="{{ dest.name }}" loading="lazy">
+                    <span class="dest-icon-chip"><i class="{{ dest.icon }}"></i></span>
+                </div>
+                {% else %}
+                <div class="dest-icon"><i class="{{ dest.icon }}"></i></div>
+                {% endif %}
+                <h3>{{ dest.name }}</h3>
+                <p class="dest-desc">{{ dest.description }}</p>
+                <h4 class="dest-price">Rs {{ dest.price }}</h4>
+                <span class="badge {% if dest.status == 'active' %}badge-approved{% else %}badge-rejected{% endif %}">
+                    {{ dest.status }}
+                </span>
+                <div class="mt-2" style="display: flex; gap: 8px; justify-content: center;">
+                    <a href="/admin/toggle-destination/{{ dest.id }}" class="btn btn-warning btn-sm" onclick="return confirm('Toggle status?')"><i class="fa-solid fa-rotate"></i> Toggle</a>
+                    <button class="btn btn-info btn-sm" onclick="toggleForm('editDestForm{{ dest.id }}')"><i class="fa-solid fa-pen"></i> Edit</button>
+                </div>
+
+                <!-- Edit Form -->
+                <div id="editDestForm{{ dest.id }}" class="card mt-2" style="display: none; text-align: left;">
+                    <form method="POST" action="/admin/edit-destination/{{ dest.id }}">
+                        <label style="font-weight: 600;">Name</label>
+                        <input type="text" name="name" class="form-control" value="{{ dest.name }}" required>
+                        <label style="font-weight: 600;">Icon (Font Awesome class)</label>
+                        <input type="text" name="icon" class="form-control" value="{{ dest.icon }}" required>
+                        <label style="font-weight: 600;">Description</label>
+                        <input type="text" name="description" class="form-control" value="{{ dest.description }}" required>
+                        <label style="font-weight: 600;">Price (Rs)</label>
+                        <input type="number" name="price" class="form-control" value="{{ dest.price }}" required min="0">
+                        <button type="submit" class="btn btn-success btn-sm mt-2"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+                        <button type="button" class="btn btn-danger btn-sm mt-2" onclick="toggleForm('editDestForm{{ dest.id }}')">Cancel</button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- ========== ADMIN USERS ========== -->
+        {% if page == 'admin_users' %}
+        <h2 style="font-size: 32px; font-weight: 700;"><i class="fa-solid fa-users"></i> Registered Users</h2>
+
+        <div class="table-container mt-3">
+            <table class="modern-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Username</th>
+                        <th>Email</th>
+                        <th>Joined</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in users %}
+                    <tr>
+                        <td>#{{ u.id }}</td>
+                        <td><b>{{ u.username }}</b></td>
+                        <td>{{ u.email }}</td>
+                        <td>{{ u.created_at.strftime('%d %b %Y') }}</td>
+                        <td>
+                            <a href="/admin/delete-user/{{ u.id }}" onclick="return confirm('Delete user and all their bookings?')" class="btn btn-danger btn-sm"><i class="fa-solid fa-trash"></i> Delete</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        <!-- ========== 404 PAGE ========== -->
+        {% if page == '404' %}
+        <div class="text-center mt-5">
+            <h1 style="font-size: 120px; background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">404</h1>
+            <h2>Page Not Found</h2>
+            <a href="/" class="btn btn-primary mt-3"><i class="fa-solid fa-house"></i> Go Home</a>
+        </div>
+        {% endif %}
+
+    </div>
+
+    <!-- Footer: the 5-colour sunset palette, shown as a swatch strip -->
+    <footer class="palette-footer">
+        <div class="container">
+            <p class="palette-title"><i class="fa-solid fa-palette"></i> Our Sunset Palette</p>
+            <p class="muted-text" style="font-size: 14px; margin-top: 6px;">Five colours, one journey — every screen is built from this exact palette.</p>
+            <div class="palette-strip">
+                <div class="palette-swatch palette-swatch--dark" style="background: #2b1608;">#2B1608</div>
+                <div class="palette-swatch palette-swatch--dark" style="background: #7c2d12;">#7C2D12</div>
+                <div class="palette-swatch palette-swatch--dark" style="background: #f97316;">#F97316</div>
+                <div class="palette-swatch palette-swatch--light" style="background: #fdba74;">#FDBA74</div>
+                <div class="palette-swatch palette-swatch--light" style="background: #fff7ed;">#FFF7ED</div>
+            </div>
+            <p class="footer-credit">Built by <a href="https://github.com/itxAhmar" target="_blank" rel="noopener noreferrer">Muhammad Ahmar</a></p>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
