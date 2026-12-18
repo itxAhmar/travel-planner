@@ -35,7 +35,7 @@
                         <a href="/user/dashboard" class="nav-link {% if page == 'user_dashboard' %}active{% endif %}"><i class="fa-solid fa-gauge-high"></i> Dashboard</a>
                         <a href="/user/book" class="nav-link {% if page == 'user_book' %}active{% endif %}"><i class="fa-solid fa-ticket"></i> Book Trip</a>
                     {% endif %}
-                    <a href="/logout" class="nav-link" style="color: #FDBA74 !important;"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+                    <form method="POST" action="/logout" style="display:inline;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="nav-link" style="color: #FDBA74 !important; background:none; border:none; cursor:pointer;"><i class="fa-solid fa-right-from-bracket"></i> Logout</button></form>
                 {% else %}
                     <a href="/login" class="nav-link {% if page == 'login' %}active{% endif %}"><i class="fa-solid fa-lock"></i> Login</a>
                     <a href="/register" class="nav-link {% if page == 'register' %}active{% endif %}"><i class="fa-solid fa-pen-to-square"></i> Register</a>
@@ -238,19 +238,16 @@
                     <h2 class="text-center mb-3"><i class="fa-solid fa-lock"></i> Welcome Back</h2>
                     <p class="text-center muted-text">Login to manage your trips</p>
                     <form method="POST" action="/login">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <label style="font-weight: 600;"><i class="fa-solid fa-user"></i> Username</label>
                         <input type="text" name="username" class="form-control" placeholder="Enter username" required minlength="3">
 
                         <label style="font-weight: 600;"><i class="fa-solid fa-key"></i> Password</label>
-                        <input type="password" name="password" class="form-control" placeholder="Enter password" required minlength="4">
+                        <input type="password" name="password" class="form-control" placeholder="Enter password" required>
 
                         <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 20px;">Login to Account</button>
                     </form>
                     <p class="text-center mt-3">Don't have account? <a href="/register" style="color: #F97316; font-weight: 600;">Register Now</a></p>
-                    <div class="text-center mt-2 demo-box">
-                        <strong>Demo Credentials:</strong><br>
-                        <i class="fa-solid fa-crown"></i> Admin: <b>admin</b> / <b>admin123</b>
-                    </div>
                 </div>
             </div>
         </div>
@@ -264,6 +261,7 @@
                     <h2 class="text-center mb-3"><i class="fa-solid fa-pen-to-square"></i> Create Account</h2>
                     <p class="text-center muted-text">Join our travel community</p>
                     <form method="POST" action="/register">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <label style="font-weight: 600;"><i class="fa-solid fa-user"></i> Username</label>
                         <input type="text" name="username" class="form-control" placeholder="Choose username" required minlength="3">
 
@@ -271,7 +269,7 @@
                         <input type="email" name="email" class="form-control" placeholder="Enter email" required>
 
                         <label style="font-weight: 600;"><i class="fa-solid fa-key"></i> Password</label>
-                        <input type="password" name="password" class="form-control" placeholder="Create password (min 4 chars)" required minlength="4">
+                        <input type="password" name="password" class="form-control" placeholder="Create password (min 10 chars, letter + digit)" required minlength="10">
 
                         <button type="submit" class="btn btn-success" style="width: 100%; margin-top: 20px;">Create Account</button>
                     </form>
@@ -353,7 +351,7 @@
                         <td>{{ b.booking_date.strftime('%d %b %Y') }}</td>
                         <td>
                             {% if b.status == 'pending' %}
-                            <a href="/user/cancel/{{ b.id }}" onclick="return confirm('Cancel this booking?')" class="btn btn-danger btn-sm">Cancel</a>
+                            <form method="POST" action="/user/cancel/{{ b.id }}" style="display:inline;" onsubmit="return confirm('Cancel this booking?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-danger btn-sm">Cancel</button></form>
                             {% endif %}
                         </td>
                     </tr>
@@ -377,6 +375,7 @@
                 <div class="card">
                     <h2 class="text-center mb-3"><i class="fa-solid fa-ticket"></i> Book Your Trip</h2>
                     <form method="POST" action="/user/book">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <label style="font-weight: 600;"><i class="fa-solid fa-location-dot"></i> Destination</label>
                         <select name="destination" id="destination" class="form-select" onchange="calculateTotal()" required>
                             <option value="" data-price="0">-- Select Destination --</option>
@@ -488,8 +487,8 @@
                         <td>{{ b.booking_date.strftime('%d %b %Y') }}</td>
                         <td>
                             {% if b.status == 'pending' %}
-                            <a href="/admin/approve/{{ b.id }}" class="btn btn-success btn-sm" onclick="return confirm('Approve this booking?')"><i class="fa-solid fa-check"></i></a>
-                            <a href="/admin/reject/{{ b.id }}" class="btn btn-danger btn-sm" onclick="return confirm('Reject this booking?')"><i class="fa-solid fa-xmark"></i></a>
+                            <form method="POST" action="/admin/approve/{{ b.id }}" style="display:inline;" onsubmit="return confirm('Approve this booking?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-success btn-sm"><i class="fa-solid fa-check"></i></button></form>
+                            <form method="POST" action="/admin/reject/{{ b.id }}" style="display:inline;" onsubmit="return confirm('Reject this booking?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-danger btn-sm"><i class="fa-solid fa-xmark"></i></button></form>
                             {% endif %}
                         </td>
                     </tr>
@@ -541,10 +540,10 @@
                         <td>{{ b.booking_date.strftime('%d %b') }}</td>
                         <td>
                             {% if b.status == 'pending' %}
-                            <a href="/admin/approve/{{ b.id }}" class="btn btn-success btn-sm" onclick="return confirm('Approve this booking?')"><i class="fa-solid fa-check"></i></a>
-                            <a href="/admin/reject/{{ b.id }}" class="btn btn-danger btn-sm" onclick="return confirm('Reject this booking?')"><i class="fa-solid fa-xmark"></i></a>
+                            <form method="POST" action="/admin/approve/{{ b.id }}" style="display:inline;" onsubmit="return confirm('Approve this booking?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-success btn-sm"><i class="fa-solid fa-check"></i></button></form>
+                            <form method="POST" action="/admin/reject/{{ b.id }}" style="display:inline;" onsubmit="return confirm('Reject this booking?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-danger btn-sm"><i class="fa-solid fa-xmark"></i></button></form>
                             {% endif %}
-                            <a href="/admin/delete-booking/{{ b.id }}" onclick="return confirm('Delete this booking?')" class="btn btn-warning btn-sm"><i class="fa-solid fa-trash"></i></a>
+                            <form method="POST" action="/admin/delete-booking/{{ b.id }}" style="display:inline;" onsubmit="return confirm('Delete this booking?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-warning btn-sm"><i class="fa-solid fa-trash"></i></button></form>
                         </td>
                     </tr>
                     {% endfor %}
@@ -564,6 +563,7 @@
         <div id="addDestForm" class="card mt-3" style="display: none;">
             <h3>Add New Destination</h3>
             <form method="POST" action="/admin/destinations">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="row">
                     <div class="col-6">
                         <label style="font-weight: 600;">Name</label>
@@ -602,13 +602,14 @@
                     {{ dest.status }}
                 </span>
                 <div class="mt-2" style="display: flex; gap: 8px; justify-content: center;">
-                    <a href="/admin/toggle-destination/{{ dest.id }}" class="btn btn-warning btn-sm" onclick="return confirm('Toggle status?')"><i class="fa-solid fa-rotate"></i> Toggle</a>
+                    <form method="POST" action="/admin/toggle-destination/{{ dest.id }}" style="display:inline;" onsubmit="return confirm('Toggle status?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-warning btn-sm"><i class="fa-solid fa-rotate"></i> Toggle</button></form>
                     <button class="btn btn-info btn-sm" onclick="toggleForm('editDestForm{{ dest.id }}')"><i class="fa-solid fa-pen"></i> Edit</button>
                 </div>
 
                 <!-- Edit Form -->
                 <div id="editDestForm{{ dest.id }}" class="card mt-2" style="display: none; text-align: left;">
                     <form method="POST" action="/admin/edit-destination/{{ dest.id }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <label style="font-weight: 600;">Name</label>
                         <input type="text" name="name" class="form-control" value="{{ dest.name }}" required>
                         <label style="font-weight: 600;">Icon (Font Awesome class)</label>
@@ -649,7 +650,7 @@
                         <td>{{ u.email }}</td>
                         <td>{{ u.created_at.strftime('%d %b %Y') }}</td>
                         <td>
-                            <a href="/admin/delete-user/{{ u.id }}" onclick="return confirm('Delete user and all their bookings?')" class="btn btn-danger btn-sm"><i class="fa-solid fa-trash"></i> Delete</a>
+                            <form method="POST" action="/admin/delete-user/{{ u.id }}" style="display:inline;" onsubmit="return confirm('Delete user and all their bookings?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-danger btn-sm"><i class="fa-solid fa-trash"></i> Delete</button></form>
                         </td>
                     </tr>
                     {% endfor %}

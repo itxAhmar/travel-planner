@@ -1,17 +1,85 @@
 import os
-from flask import Flask, render_template, request, redirect, url_for, flash, session
+import re
+import secrets
+from functools import wraps
+from flask import Flask, render_template, request, redirect, url_for, flash, session, abort
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime
 
+__version__ = "1.1.0"
+
 app = Flask(__name__)
-# Secret key from the environment in production. The fallback below is for
-# local development only - set SECRET_KEY before deploying anywhere real.
-app.secret_key = os.environ.get('SECRET_KEY', 'dev-only-change-me')
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///travel.db'
+# Secret key from the environment in production. Without it, an ephemeral
+# per-process key is generated for local development only (sessions reset
+# on restart) - never a known constant. In production
+# (APP_ENV=production or FLASK_ENV=production) SECRET_KEY is required.
+_secret = os.environ.get('SECRET_KEY')
+if not _secret:
+    if os.environ.get('APP_ENV') == 'production' or os.environ.get('FLASK_ENV') == 'production':
+        raise RuntimeError('SECRET_KEY environment variable is required in production')
+    _secret = secrets.token_hex(32)
+app.secret_key = _secret
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', 'sqlite:///travel.db')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 db = SQLAlchemy(app)
+
+# ==================== SECURITY HELPERS ====================
+def csrf_token():
+    """Return (creating if needed) the per-session CSRF token."""
+    token = session.get('_csrf_token')
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session['_csrf_token'] = token
+    return token
+
+app.jinja_env.globals['csrf_token'] = csrf_token
+
+@app.before_request
+def csrf_protect():
+    """Reject state-changing requests without a valid CSRF token."""
+    if request.method in ('POST', 'PUT', 'PATCH', 'DELETE'):
+        expected = session.get('_csrf_token', '')
+        supplied = (request.form.get('csrf_token')
+                    or request.headers.get('X-CSRFToken', ''))
+        if not expected or not supplied or not secrets.compare_digest(expected, supplied):
+            abort(400, description='Invalid or missing CSRF token.')
+
+def current_user():
+    """Load the logged-in user from the database (never trust session flags)."""
+    uid = session.get('user_id')
+    if uid is None:
+        return None
+    return db.session.get(User, uid)
+
+def login_required(f):
+    @wraps(f)
+    def wrapped(*args, **kwargs):
+        if current_user() is None:
+            session.clear()
+            return redirect(url_for('login'))
+        return f(*args, **kwargs)
+    return wrapped
+
+def admin_required(f):
+    @wraps(f)
+    def wrapped(*args, **kwargs):
+        user = current_user()
+        if user is None or not user.is_admin:
+            session.pop('is_admin', None)
+            return redirect(url_for('login'))
+        return f(*args, **kwargs)
+    return wrapped
+
+def password_is_strong(password):
+    """At least 10 characters with a letter and a digit."""
+    return (len(password) >= 10
+            and re.search(r'[A-Za-z]', password)
+            and re.search(r'\d', password))
+
 
 # ==================== DATABASE MODELS ====================
 class User(db.Model):
@@ -149,8 +217,8 @@ def register():
             flash('Please fill all fields!', 'error')
             return redirect(url_for('register'))
 
-        if len(password) < 4:
-            flash('Password must be at least 4 characters!', 'error')
+        if not password_is_strong(password):
+            flash('Password must be at least 10 characters and include a letter and a digit!', 'error')
             return redirect(url_for('register'))
 
         if User.query.filter_by(username=username).first():
@@ -162,7 +230,7 @@ def register():
             return redirect(url_for('register'))
 
         hashed = generate_password_hash(password)
-        new_user = User(username=username, email=email, password=hashed)
+        new_user = User(username=username, email=email, password=hashed, is_admin=False)  # public registration is never admin
         db.session.add(new_user)
         db.session.commit()
 
@@ -171,7 +239,7 @@ def register():
 
     return render_template('index.html', page='register')
 
-@app.route('/logout')
+@app.route('/logout', methods=['POST'])
 def logout():
     session.clear()
     flash('Logged out successfully!', 'info')
@@ -179,9 +247,8 @@ def logout():
 
 # ==================== USER ROUTES ====================
 @app.route('/user/dashboard')
+@login_required
 def user_dashboard():
-    if 'username' not in session:
-        return redirect(url_for('login'))
 
     username = session['username']
     bookings = Booking.query.filter_by(username=username).order_by(Booking.booking_date.desc()).all()
@@ -194,10 +261,8 @@ def user_dashboard():
                          pending=pending, total_spent=total_spent)
 
 @app.route('/user/book', methods=['GET', 'POST'])
+@login_required
 def user_book():
-    if 'username' not in session:
-        return redirect(url_for('login'))
-
     destinations = Destination.query.filter_by(status='active').all()
     transports = Transport.query.all()
     hotels = Hotel.query.all()
@@ -273,10 +338,9 @@ def user_book():
                          selected_trans=selected_trans,
                          selected_hotel=selected_hotel)
 
-@app.route('/user/cancel/<int:bid>')
+@app.route('/user/cancel/<int:bid>', methods=['POST'])
+@login_required
 def user_cancel(bid):
-    if 'username' not in session:
-        return redirect(url_for('login'))
 
     booking = Booking.query.get(bid)
     if booking and booking.username == session['username'] and booking.status == 'pending':
@@ -290,10 +354,8 @@ def user_cancel(bid):
 
 # ==================== ADMIN ROUTES ====================
 @app.route('/admin/dashboard')
+@admin_required
 def admin_dashboard():
-    if not session.get('is_admin'):
-        return redirect(url_for('login'))
-
     total_users = User.query.filter_by(is_admin=False).count()
     total_bookings = Booking.query.count()
     total_revenue = sum(b.total for b in Booking.query.filter_by(status='approved').all())
@@ -309,18 +371,14 @@ def admin_dashboard():
                          bookings=recent_bookings)
 
 @app.route('/admin/bookings')
+@admin_required
 def admin_bookings():
-    if not session.get('is_admin'):
-        return redirect(url_for('login'))
-
     bookings = Booking.query.order_by(Booking.booking_date.desc()).all()
     return render_template('index.html', page='admin_bookings', bookings=bookings)
 
-@app.route('/admin/approve/<int:bid>')
+@app.route('/admin/approve/<int:bid>', methods=['POST'])
+@admin_required
 def admin_approve(bid):
-    if not session.get('is_admin'):
-        return redirect(url_for('login'))
-
     booking = Booking.query.get(bid)
     if booking:
         booking.status = 'approved'
@@ -331,11 +389,9 @@ def admin_approve(bid):
 
     return redirect(url_for('admin_bookings'))
 
-@app.route('/admin/reject/<int:bid>')
+@app.route('/admin/reject/<int:bid>', methods=['POST'])
+@admin_required
 def admin_reject(bid):
-    if not session.get('is_admin'):
-        return redirect(url_for('login'))
-
     booking = Booking.query.get(bid)
     if booking:
         booking.status = 'rejected'
@@ -346,11 +402,9 @@ def admin_reject(bid):
 
     return redirect(url_for('admin_bookings'))
 
-@app.route('/admin/delete-booking/<int:bid>')
+@app.route('/admin/delete-booking/<int:bid>', methods=['POST'])
+@admin_required
 def admin_delete_booking(bid):
-    if not session.get('is_admin'):
-        return redirect(url_for('login'))
-
     booking = Booking.query.get(bid)
     if booking:
         db.session.delete(booking)
@@ -362,18 +416,14 @@ def admin_delete_booking(bid):
     return redirect(url_for('admin_bookings'))
 
 @app.route('/admin/users')
+@admin_required
 def admin_users():
-    if not session.get('is_admin'):
-        return redirect(url_for('login'))
-
     users = User.query.filter_by(is_admin=False).all()
     return render_template('index.html', page='admin_users', users=users)
 
-@app.route('/admin/delete-user/<int:uid>')
+@app.route('/admin/delete-user/<int:uid>', methods=['POST'])
+@admin_required
 def admin_delete_user(uid):
-    if not session.get('is_admin'):
-        return redirect(url_for('login'))
-
     user = User.query.get(uid)
     if user and not user.is_admin:
         # Delete user's bookings first
@@ -388,10 +438,8 @@ def admin_delete_user(uid):
     return redirect(url_for('admin_users'))
 
 @app.route('/admin/destinations', methods=['GET', 'POST'])
+@admin_required
 def admin_destinations():
-    if not session.get('is_admin'):
-        return redirect(url_for('login'))
-
     if request.method == 'POST':
         name = request.form.get('name', '').strip()
         description = request.form.get('description', '').strip()
@@ -420,10 +468,8 @@ def admin_destinations():
     return render_template('index.html', page='admin_destinations', destinations=destinations)
 
 @app.route('/admin/edit-destination/<int:did>', methods=['POST'])
+@admin_required
 def admin_edit_destination(did):
-    if not session.get('is_admin'):
-        return redirect(url_for('login'))
-
     dest = Destination.query.get(did)
     if dest:
         name = request.form.get('name', '').strip()
@@ -454,11 +500,9 @@ def admin_edit_destination(did):
 
     return redirect(url_for('admin_destinations'))
 
-@app.route('/admin/toggle-destination/<int:did>')
+@app.route('/admin/toggle-destination/<int:did>', methods=['POST'])
+@admin_required
 def admin_toggle_destination(did):
-    if not session.get('is_admin'):
-        return redirect(url_for('login'))
-
     dest = Destination.query.get(did)
     if dest:
         dest.status = 'inactive' if dest.status == 'active' else 'active'
@@ -478,11 +522,28 @@ def init_db():
     with app.app_context():
         db.create_all()
 
-        # Create admin
-        if not User.query.filter_by(username='admin').first():
-            admin = User(username='admin', email='admin@travel.com',
-                        password=generate_password_hash('admin123'), is_admin=True)
-            db.session.add(admin)
+        # First-run admin: created ONLY from environment variables.
+        # Set ADMIN_PASSWORD (and optionally ADMIN_USERNAME / ADMIN_EMAIL)
+        # before first start. There is no seeded default admin/password.
+        admin_username = os.environ.get('ADMIN_USERNAME', 'admin')
+        admin_password = os.environ.get('ADMIN_PASSWORD')
+        existing_admin = User.query.filter_by(username=admin_username).first()
+        if admin_password:
+            if not password_is_strong(admin_password):
+                raise RuntimeError(
+                    'ADMIN_PASSWORD must be at least 10 characters with a letter and a digit')
+            if existing_admin is None:
+                db.session.add(User(
+                    username=admin_username,
+                    email=os.environ.get('ADMIN_EMAIL', 'admin@travel.local'),
+                    password=generate_password_hash(admin_password),
+                    is_admin=True))
+            elif existing_admin.is_admin and check_password_hash(existing_admin.password, 'admin123'):
+                # Rotate a legacy seeded default password to the env value.
+                existing_admin.password = generate_password_hash(admin_password)
+        elif existing_admin is None:
+            print('No admin created: set ADMIN_PASSWORD before first start '
+                  'to create the first admin account.')
 
         # Default destinations (real photos in static/images/, FA icons)
         if Destination.query.count() == 0:
@@ -529,6 +590,6 @@ if __name__ == '__main__':
     init_db()
     print("\nTravel Planner System Ready!")
     print("http://localhost:5000")
-    print("Admin: admin / admin123\n")
+    print("Admin: created from ADMIN_USERNAME / ADMIN_PASSWORD env vars (no default)\n")
     # Debug is OFF by default; enable only with FLASK_DEBUG=1
     app.run(debug=os.environ.get('FLASK_DEBUG') == '1', port=5000)

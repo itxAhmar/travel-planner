@@ -1,5 +1,7 @@
 # TravelPlanner Pro
 
+**Version 1.1.0** · Built by Muhammad Ahmar
+
 A Flask web app to plan trips across Pakistan — browse destinations, pick
 transport and a hotel, book a trip with a payment method, and let an admin
 approve bookings. Liquid premium glass UI with a looping video background
@@ -49,27 +51,79 @@ background.
 
 ## How to run
 
-```bash
+Set two environment variables before the first start: `SECRET_KEY` (a long
+random value) and `ADMIN_PASSWORD` (the first admin's password — at least
+10 characters with a letter and a digit). Optionally set `ADMIN_USERNAME`
+(default `admin`) and `ADMIN_EMAIL`. There is **no seeded default admin**:
+if `ADMIN_PASSWORD` is not set, no admin account is created.
+
+### Windows
+
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+$env:SECRET_KEY = "a-long-random-secret"
+$env:ADMIN_PASSWORD = "choose-a-strong-admin-password1"
+python app.py
+```
+
+### Apple / macOS
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+export SECRET_KEY="a-long-random-secret"
+export ADMIN_PASSWORD="choose-a-strong-admin-password1"
+python app.py
+```
+
+### Linux
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+export SECRET_KEY="a-long-random-secret"
+export ADMIN_PASSWORD="choose-a-strong-admin-password1"
 python app.py
 ```
 
 Then open http://localhost:5000
 
 The SQLite database (`instance/travel.db`) is created automatically on first
-start and seeded with the demo admin, destinations, transports and hotels.
-
-### Demo login
-
-| Role  | Username | Password  |
-|-------|----------|-----------|
-| Admin | `admin`  | `admin123` |
+start and seeded with destinations, transports and hotels. The admin
+account is created from the `ADMIN_*` environment variables on first run
+only. If an old database still contains the former seeded default admin,
+setting `ADMIN_PASSWORD` and restarting rotates that account's password to
+the environment value.
 
 ### Environment variables
 
-- `SECRET_KEY` — Flask secret key (a dev-only fallback is used if unset;
-  set a real one before any deployment)
-- `FLASK_DEBUG=1` — enable debug mode (off by default)
+- `SECRET_KEY` — Flask secret key. Without it an ephemeral per-process
+  development key is generated (sessions reset on restart); with
+  `APP_ENV=production` (or `FLASK_ENV=production`) it is required and the
+  app refuses to start without it.
+- `ADMIN_PASSWORD` — first-run admin password (required to create an admin).
+- `ADMIN_USERNAME` / `ADMIN_EMAIL` — optional first-run admin identity.
+- `DATABASE_URL` — optional SQLAlchemy database URI override.
+- `FLASK_DEBUG=1` — enable debug mode (off by default).
+
+### Security notes
+
+- All state-changing actions (approve / reject / delete / toggle / cancel /
+  logout) are POST-only and protected by a per-session CSRF token.
+- Every admin route checks the logged-in user's stored `is_admin` flag
+  server-side; public registration always creates a normal user.
+- Passwords must be at least 10 characters with a letter and a digit, and
+  are stored as Werkzeug scrypt hashes.
+
+Run the security regression tests with:
+
+```bash
+python -m unittest discover -s tests -v
+```
 
 ## Photos & video background
 
@@ -97,3 +151,7 @@ static/images/          Real destination photos
 static/video/bg.mp4     Looping ambient background video
 static/vendor/          Self-hosted Font Awesome
 ```
+
+---
+
+Built by Muhammad Ahmar — https://github.com/itxAhmar
